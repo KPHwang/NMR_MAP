@@ -98,6 +98,25 @@
         .pin span { display: block; width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--btn); border: 3px solid #fff; box-shadow: 0 4px 10px rgba(15,26,31,.4); position: relative; }
         .pin span::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: #fff; }
 
+        /* 모바일 바텀 시트 */
+        #sheet { display: none; }
+        @media (max-width: 640px) {
+            #sheet { display: flex; flex-direction: column; position: absolute; left: 0; right: 0; bottom: 0; z-index: 1500; max-height: 64%;
+                background: var(--solid); border-radius: 22px 22px 0 0; box-shadow: 0 -10px 32px rgba(15,26,31,.24);
+                transform: translateY(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1), bottom .15s; padding-bottom: env(safe-area-inset-bottom); }
+            #sheet.open { transform: translateY(0); }
+            #sheet-handle { flex: none; height: 26px; position: relative; touch-action: none; }
+            #sheet-handle::before { content: ""; position: absolute; left: 50%; top: 10px; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: var(--muted); opacity: .4; }
+            #sheet-close { position: absolute; top: 6px; right: 10px; width: 34px; height: 34px; border: 0; border-radius: 50%; font-size: 15px; color: var(--muted); background: color-mix(in srgb, var(--text) 7%, transparent); cursor: pointer; }
+            #sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px 16px 18px; }
+            #sheet .popup-box { width: 100%; font-size: 14px; }
+            #sheet .popup-box b { font-size: 18px; }
+            #sheet .navi-btn { padding: 13px 4px; font-size: 14px; border-radius: 12px; }
+            #sheet .copy-btn, #sheet .save-btn { padding: 12px; font-size: 13px; border-radius: 12px; }
+            #sheet .input-box, #sheet .memo-area { padding: 11px 12px; font-size: 16px; border-radius: 12px; }
+            #sheet .memo-area { height: 76px; }
+        }
+
         /* 팝업 */
         .leaflet-popup-content-wrapper { background: var(--solid); color: var(--text); border-radius: 16px; box-shadow: var(--shadow); padding: 2px; }
         .leaflet-popup-tip { background: var(--solid); }
@@ -146,6 +165,11 @@
             </div>
         </div>
         <div id="map"></div>
+        <div id="sheet" role="dialog" aria-label="장소 정보">
+            <div id="sheet-handle"></div>
+            <button id="sheet-close" type="button" aria-label="닫기">✕</button>
+            <div id="sheet-body"></div>
+        </div>
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
@@ -248,6 +272,7 @@
 
         function clearMarkers() {
             markers.forEach(function(m) { map.removeLayer(m.marker); });
+            closeSheet();
             markers = [];
         }
 
@@ -315,8 +340,84 @@
             window.location.href = scheme;
         }
 
+        // ---------- 모바일 바텀 시트 ----------
+        var sheetEl = document.getElementById('sheet');
+        var sheetBody = document.getElementById('sheet-body');
+
+        function isMobileView() { return window.matchMedia('(max-width: 640px)').matches; }
+
+        function openSheet(item) {
+            sheetBody.innerHTML = '';
+            sheetBody.appendChild(buildPopup(item.loc, true));
+            sheetBody.scrollTop = 0;
+            sheetEl.classList.add('open');
+            // 핀이 시트와 상단바에 가리지 않는 가운데 지점에 오도록 지도를 옮깁니다.
+            var size = map.getSize();
+            var headerBottom = document.getElementById('header').getBoundingClientRect().bottom;
+            var visible = size.y - sheetEl.offsetHeight;
+            var targetY = (visible - headerBottom > 60) ? headerBottom + (visible - headerBottom) / 2 : headerBottom + 30;
+            var z = map.getZoom();
+            var pt = map.project([item.lat, item.lng], z).add([0, size.y / 2 - targetY]);
+            map.setView(map.unproject(pt, z), z, { animate: true });
+        }
+
+        function closeSheet() {
+            sheetEl.classList.remove('open');
+            if (document.activeElement && sheetEl.contains(document.activeElement)) document.activeElement.blur();
+        }
+
+        // 휴대폰 화면이면 시트, PC면 기존 팝업
+        function openLoc(item) {
+            if (!item) return;
+            if (isMobileView()) {
+                map.closePopup();
+                openSheet(item);
+            } else {
+                closeSheet();
+                if (!item.marker.getPopup()) item.marker.bindPopup(buildPopup(item.loc, false), { maxWidth: 300 });
+                item.marker.openPopup();
+            }
+        }
+
+        document.getElementById('sheet-close').addEventListener('click', closeSheet);
+        map.on('click', closeSheet);
+
+        // 손잡이를 아래로 끌어 내리면 닫기
+        (function() {
+            var handle = document.getElementById('sheet-handle'), startY = null, dy = 0;
+            handle.addEventListener('touchstart', function(e) { startY = e.touches[0].clientY; dy = 0; sheetEl.style.transition = 'none'; }, { passive: true });
+            handle.addEventListener('touchmove', function(e) {
+                if (startY === null) return;
+                dy = Math.max(0, e.touches[0].clientY - startY);
+                sheetEl.style.transform = 'translateY(' + dy + 'px)';
+            }, { passive: true });
+            handle.addEventListener('touchend', function() {
+                if (startY === null) return;
+                sheetEl.style.transition = '';
+                sheetEl.style.transform = '';
+                if (dy > 80) closeSheet();
+                startY = null;
+            });
+        })();
+
+        // 키보드가 올라오면 시트를 키보드 위로 올립니다.
+        if (window.visualViewport) {
+            var fitSheet = function() {
+                var vv = window.visualViewport;
+                var kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+                sheetEl.style.bottom = kb + 'px';
+                sheetEl.style.maxHeight = kb > 0 ? Math.max(200, vv.height - 16) + 'px' : '';
+            };
+            window.visualViewport.addEventListener('resize', fitSheet);
+            window.visualViewport.addEventListener('scroll', fitSheet);
+        }
+        sheetBody.addEventListener('focusin', function(e) {
+            var t = e.target;
+            setTimeout(function() { if (t.scrollIntoView) t.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 350);
+        });
+
         // 사용자 데이터는 모두 textContent / value 로만 넣어서 HTML로 해석되지 않게 합니다.
-        function buildPopup(loc) {
+        function buildPopup(loc, asSheet) {
             var user = clean(loc.사용자);
             var dept = clean(loc.부서);
             var baseAddress = clean(loc.주소).trim();
@@ -343,7 +444,8 @@
             box.appendChild(copyBtn);
 
             var naviLat = parseFloat(loc.위도), naviLng = parseFloat(loc.경도);
-            box.appendChild(el('span', 'label-text', '길안내'));
+            var naviWrap = el('div', 'navi-wrap');
+            naviWrap.appendChild(el('span', 'label-text', '길안내'));
             var naviRow = el('div', 'navi-row');
             ['kakao', 'tmap', 'naver'].forEach(function(key) {
                 var app = NAVI[key];
@@ -353,7 +455,8 @@
                 b.addEventListener('click', function() { openNavi(key, user, naviLat, naviLng, baseAddress); });
                 naviRow.appendChild(b);
             });
-            box.appendChild(naviRow);
+            naviWrap.appendChild(naviRow);
+            if (asSheet) box.insertBefore(naviWrap, addr); else box.appendChild(naviWrap);
 
             box.appendChild(el('span', 'label-text', '상세주소 (건물/층수)'));
             var detailInput = el('input', 'input-box');
@@ -406,10 +509,12 @@
                         var user = clean(loc.사용자);
                         var dept = clean(loc.부서);
 
-                        var marker = L.marker([lat, lng], { icon: pinIcon }).addTo(map).bindPopup(buildPopup(loc), { maxWidth: 300 });
+                        var marker = L.marker([lat, lng], { icon: pinIcon }).addTo(map);
+                        marker.on('click', function() { openLoc(markers.find(function(m) { return m.marker === marker; })); });
                         markers.push({
                             name: (user + ' ' + dept).toLowerCase(),
                             displayName: user + (dept ? ' (' + dept + ')' : ''),
+                            loc: loc,
                             marker: marker,
                             lat: lat,
                             lng: lng
@@ -533,7 +638,7 @@
                     document.getElementById('search-input').value = match.displayName;
                     listContainer.innerHTML = "";
                     map.setView([match.lat, match.lng], 16);
-                    match.marker.openPopup();
+                    openLoc(match);
                 });
                 listContainer.appendChild(itemDiv);
             });
@@ -552,7 +657,7 @@
             var found = markers.find(function(item) { return item.name.includes(keyword); });
             if (found) {
                 map.setView([found.lat, found.lng], 16);
-                found.marker.openPopup();
+                openLoc(found);
             } else {
                 alert("일치하는 기관을 찾을 수 없습니다.");
             }
