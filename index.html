@@ -87,6 +87,12 @@
         .leaflet-control-attribution { background: var(--surface) !important; color: var(--muted) !important; font-size: 10px; border-radius: 8px 0 0 0; }
         .leaflet-control-attribution a { color: var(--muted) !important; }
 
+        /* 지도 타일을 차분하게 (다크 모드에서는 어둡게 반전) */
+        .leaflet-tile-pane { filter: saturate(.75) brightness(1.02); }
+        @media (prefers-color-scheme: dark) {
+            .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.6); }
+        }
+
         /* 핀 */
         .pin { background: transparent; border: 0; }
         .pin span { display: block; width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--btn); border: 3px solid #fff; box-shadow: 0 4px 10px rgba(15,26,31,.4); position: relative; }
@@ -231,11 +237,9 @@
 
         var map = L.map('map', { zoomControl: false }).setView([36.3504, 127.3845], 7);
         L.control.zoom({ position: 'bottomright' }).addTo(map);
-        var isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/' + (isDark ? 'dark_all' : 'light_all') + '/{z}/{x}/{y}{r}.png', {
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
-            subdomains: 'abcd',
-            attribution: '© OpenStreetMap © CARTO'
+            attribution: '© OpenStreetMap'
         }).addTo(map);
 
         var markers = [];
