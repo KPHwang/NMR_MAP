@@ -6,6 +6,7 @@
     <title>JEOL NMR MAP</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 
     <!-- 🌟 모바일 홈 화면 즐겨찾기 및 브라우저 아이콘(Favicon) 설정 🌟 -->
     <link rel="icon" href="favicon.png" type="image/png" />
@@ -14,75 +15,108 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="JEOL NMR MAP" />
     <style>
-        html, body { margin: 0; padding: 0; height: 100%; font-family: sans-serif; overflow: hidden; display: flex; flex-direction: column; background: #2c3e50; }
-
-        #login-screen {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #2c3e50; z-index: 99999;
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        :root {
+            --bg: #eef1f3; --solid: #ffffff; --surface: rgba(255,255,255,.84);
+            --text: #0f1a1f; --muted: #5b6b73; --line: rgba(15,26,31,.1);
+            --btn: #0b7a70; --accent: #0b7a70; --ok: #16a34a;
+            --shadow: 0 8px 28px rgba(15,26,31,.14);
         }
-        .login-box { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); text-align: center; width: 85%; max-width: 320px; box-sizing: border-box; }
-        .login-box h3 { margin-top: 0; color: #2c3e50; }
-        .login-box input { padding: 10px; font-size: 15px; width: 100%; margin: 10px 0; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
-        .login-box button { padding: 10px; font-size: 15px; width: 100%; background: #2c3e50; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
-        .login-box button:disabled { opacity: 0.6; cursor: default; }
-
-        #app { display: none; flex-direction: column; height: 100%; width: 100%; }
-
-        #header { padding: 10px 12px; background: #2c3e50; color: white; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; flex-shrink: 0; z-index: 1001; border-bottom: 1px solid #1a252f; }
-        #header h2 { margin: 0; font-size: 16px; }
-
-        .header-right { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-        .search-container { position: relative; display: flex; gap: 4px; }
-        .search-container input { padding: 6px 8px; font-size: 13px; width: 150px; border: none; border-radius: 4px; }
-        .search-container button, .loc-btn { padding: 6px 10px; font-size: 13px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
-        .loc-btn { background: #28a745; }
-        .logout-btn { background: #6c757d; }
-
-        #autocomplete-list {
-            position: absolute; top: 35px; left: 0; right: 45px; background: white; border: 1px solid #ccc; border-top: none;
-            z-index: 2000; max-height: 200px; overflow-y: auto; border-radius: 0 0 4px 4px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #0d1417; --solid: #141d21; --surface: rgba(20,29,33,.84);
+                --text: #e8eef0; --muted: #8da0a8; --line: rgba(255,255,255,.1);
+                --btn: #0e8a7f; --accent: #5eead4;
+                --shadow: 0 8px 28px rgba(0,0,0,.55);
+            }
         }
-        .autocomplete-item { padding: 8px 10px; font-size: 13px; color: #333; cursor: pointer; border-bottom: 1px solid #f1f1f1; }
-        .autocomplete-item:hover { background-color: #f8f9fa; color: #007bff; font-weight: bold; }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+            font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+            -webkit-font-smoothing: antialiased; }
+        button, input, textarea { font-family: inherit; }
+        :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-        #map { flex-grow: 1; width: 100%; z-index: 1; }
+        /* 로그인 */
+        #login-screen { position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center; background: var(--bg); }
+        .login-box { background: var(--solid); border: 1px solid var(--line); padding: 32px 28px; border-radius: 20px; box-shadow: var(--shadow); text-align: center; width: 88%; max-width: 340px; }
+        .login-box h3 { margin: 0 0 6px; font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+        .login-box p { margin: 0 0 18px; font-size: 13px; color: var(--muted); }
+        .login-box input { width: 100%; padding: 12px 14px; font-size: 15px; margin: 0 0 12px; }
+        .login-box button { width: 100%; padding: 12px; font-size: 15px; font-weight: 600; color: #fff; background: var(--btn); border: 0; border-radius: 10px; cursor: pointer; transition: filter .15s, transform .1s; }
+        .login-box button:hover { filter: brightness(1.1); }
+        .login-box button:active { transform: scale(.98); }
+        .login-box button:disabled { opacity: .6; cursor: default; }
 
-        /* 팝업창 내부 스타일 */
-        .popup-box { font-size: 13px; line-height: 1.4; width: 270px; max-width: 100%; }
-        .popup-box b { font-size: 15px; color: #2c3e50; }
+        input[type=text], input[type=password], textarea { color: var(--text); background: var(--solid); border: 1px solid var(--line); border-radius: 10px; outline: none; transition: border-color .15s, box-shadow .15s; }
+        input[type=text]:focus, input[type=password]:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 
-        .address-display { font-size: 12px; color: #555; margin-top: 4px; background: #f8f9fa; padding: 6px; border-radius: 4px; border: 1px solid #e9ecef; }
-        .label-text { font-size: 11px; font-weight: bold; color: #666; margin-top: 8px; display: block; }
-        .input-box { width: 100%; padding: 5px 6px; font-size: 12px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
-        .memo-area { width: 100%; height: 40px; padding: 5px 6px; font-size: 12px; border: 1px solid #ccc; border-radius: 4px; resize: none; box-sizing: border-box; }
+        /* 지도 전체화면 + 떠 있는 상단바 */
+        #app { display: none; position: relative; height: 100%; width: 100%; }
+        #map { position: absolute; inset: 0; z-index: 1; }
+        #header { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 1001; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+            padding: 10px 12px 10px 16px; background: var(--surface); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4);
+            border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+        #header h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.02em; display: flex; align-items: center; gap: 9px; }
+        #header h2::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
 
-        .row-group { display: flex; gap: 4px; margin-top: 4px; }
+        .header-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .search-container { position: relative; display: flex; gap: 6px; }
+        .search-container input { padding: 9px 12px; font-size: 13px; width: 190px; }
+        .search-container button, .loc-btn { padding: 9px 14px; font-size: 13px; font-weight: 600; color: #fff; background: var(--btn); border: 0; border-radius: 10px; cursor: pointer; transition: filter .15s, transform .1s; }
+        .search-container button:hover, .loc-btn:hover { filter: brightness(1.1); }
+        .search-container button:active, .loc-btn:active { transform: scale(.97); }
+        .loc-btn { color: var(--text); background: var(--solid); border: 1px solid var(--line); }
+        .logout-btn { color: var(--muted); }
 
-        /* 눈에 잘 띄는 주황색 계열의 '기본주소 복사' 버튼 스타일 */
-        .copy-btn {
-            margin-top: 5px;
-            width: 100%;
-            padding: 6px;
-            background-color: #fd7e14;
-            color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            font-weight: bold;
-            font-size: 12px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+        #autocomplete-list { position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--solid); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); z-index: 2000; max-height: 240px; overflow-y: auto; }
+        #autocomplete-list:empty { display: none; }
+        .autocomplete-item { padding: 10px 12px; font-size: 13px; cursor: pointer; }
+        .autocomplete-item:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+
+        @media (max-width: 640px) {
+            #header { top: 8px; left: 8px; right: 8px; }
+            .header-right { width: 100%; }
+            .search-container { flex: 1; }
+            .search-container input { flex: 1; width: auto; min-width: 0; }
         }
-        .copy-btn:hover { background-color: #e8590c; }
 
-        .save-btn { flex: 1; padding: 5px; background-color: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 11px; }
+        /* 지도 컨트롤 */
+        .leaflet-bar { border: 0 !important; box-shadow: var(--shadow) !important; border-radius: 12px !important; overflow: hidden; }
+        .leaflet-bar a { background: var(--solid); color: var(--text); border-bottom: 1px solid var(--line); }
+        .leaflet-bar a:hover { background: var(--bg); }
+        .leaflet-control-attribution { background: var(--surface) !important; color: var(--muted) !important; font-size: 10px; border-radius: 8px 0 0 0; }
+        .leaflet-control-attribution a { color: var(--muted) !important; }
+
+        /* 핀 */
+        .pin { background: transparent; border: 0; }
+        .pin span { display: block; width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--btn); border: 3px solid #fff; box-shadow: 0 4px 10px rgba(15,26,31,.4); position: relative; }
+        .pin span::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: #fff; }
+
+        /* 팝업 */
+        .leaflet-popup-content-wrapper { background: var(--solid); color: var(--text); border-radius: 16px; box-shadow: var(--shadow); padding: 2px; }
+        .leaflet-popup-tip { background: var(--solid); }
+        .leaflet-popup-content { margin: 14px 14px 12px; }
+        .leaflet-container a.leaflet-popup-close-button { color: var(--muted); top: 6px; right: 6px; }
+        .popup-box { font-size: 13px; line-height: 1.45; width: 270px; max-width: 100%; }
+        .popup-box b { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+        .address-display { font-size: 12px; color: var(--muted); margin-top: 8px; background: color-mix(in srgb, var(--text) 5%, transparent); padding: 10px; border-radius: 10px; }
+        .address-display b { font-size: 11px; font-weight: 600; color: var(--text); }
+        .label-text { font-size: 11px; font-weight: 600; color: var(--muted); margin: 12px 0 4px; display: block; }
+        .input-box, .memo-area { width: 100%; padding: 8px 10px; font-size: 13px; }
+        .memo-area { height: 56px; resize: none; }
+        .row-group { display: flex; gap: 6px; margin-top: 6px; }
+        .copy-btn { margin-top: 8px; width: 100%; padding: 8px; font-size: 12px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border: 0; border-radius: 10px; cursor: pointer; transition: background .15s; }
+        .copy-btn:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+        .save-btn { flex: 1; padding: 8px; font-size: 12px; font-weight: 600; color: #fff; background: var(--btn); border: 0; border-radius: 10px; cursor: pointer; transition: filter .15s; }
+        .save-btn:hover { filter: brightness(1.1); }
     </style>
 </head>
 <body>
 
     <div id="login-screen">
         <div class="login-box">
-            <h3>🔒 보안 접속</h3>
-            <p style="font-size: 13px; color: #666;">접속 비밀번호를 입력해주세요.</p>
+            <h3>보안 접속</h3>
+            <p>접속 비밀번호를 입력해주세요.</p>
             <input type="password" id="password-input" placeholder="비밀번호 입력" autocomplete="current-password">
             <button id="login-btn" onclick="checkPassword()">확인</button>
         </div>
@@ -90,9 +124,9 @@
 
     <div id="app">
         <div id="header">
-            <h2>📍 NMR 실시간 공유 지도</h2>
+            <h2>NMR 실시간 공유 지도</h2>
             <div class="header-right">
-                <button class="loc-btn" onclick="panToMyPosition()">📍 내 위치</button>
+                <button class="loc-btn" onclick="panToMyPosition()">내 위치</button>
                 <div class="search-container">
                     <input type="text" id="search-input" placeholder="기관명 또는 부서 입력" autocomplete="off">
                     <button onclick="searchLocation()">검색</button>
@@ -191,13 +225,17 @@
 
         /* ---------- 지도 ---------- */
 
-        var map = L.map('map').setView([36.3504, 127.3845], 7);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        var map = L.map('map', { zoomControl: false }).setView([36.3504, 127.3845], 7);
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+        var isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/' + (isDark ? 'dark_all' : 'light_all') + '/{z}/{x}/{y}{r}.png', {
             maxZoom: 19,
-            attribution: '© OpenStreetMap'
+            subdomains: 'abcd',
+            attribution: '© OpenStreetMap © CARTO'
         }).addTo(map);
 
         var markers = [];
+        var pinIcon = L.divIcon({ className: 'pin', html: '<span></span>', iconSize: [28, 28], iconAnchor: [14, 34], popupAnchor: [0, -34] });
         var myLocationMarker = null;
 
         function clearMarkers() {
@@ -237,13 +275,12 @@
             if (dept) box.appendChild(document.createTextNode(' (' + dept + ')'));
 
             var addr = el('div', 'address-display');
-            addr.appendChild(document.createTextNode('📍 '));
             addr.appendChild(el('b', null, '기본 주소:'));
             addr.appendChild(document.createElement('br'));
             addr.appendChild(document.createTextNode(baseAddress));
             box.appendChild(addr);
 
-            var copyBtn = el('button', 'copy-btn', '📋 기본주소 복사');
+            var copyBtn = el('button', 'copy-btn', '기본주소 복사');
             copyBtn.addEventListener('click', function() { copyAddress(baseAddress, copyBtn); });
             box.appendChild(copyBtn);
 
@@ -256,7 +293,7 @@
             box.appendChild(detailInput);
 
             var row1 = el('div', 'row-group');
-            var detailBtn = el('button', 'save-btn', '💾 상세주소 저장');
+            var detailBtn = el('button', 'save-btn', '상세주소 저장');
             detailBtn.addEventListener('click', function() {
                 saveField(rowKey, '상세주소', detailInput.value, detailBtn);
             });
@@ -271,8 +308,7 @@
             box.appendChild(memoArea);
 
             var row2 = el('div', 'row-group');
-            var memoBtn = el('button', 'save-btn', '💾 메모 저장');
-            memoBtn.style.backgroundColor = '#17a2b8';
+            var memoBtn = el('button', 'save-btn', '메모 저장');
             memoBtn.addEventListener('click', function() {
                 saveField(rowKey, '메모', memoArea.value, memoBtn);
             });
@@ -299,7 +335,7 @@
                         var user = clean(loc.사용자);
                         var dept = clean(loc.부서);
 
-                        var marker = L.marker([lat, lng]).addTo(map).bindPopup(buildPopup(loc), { maxWidth: 300 });
+                        var marker = L.marker([lat, lng], { icon: pinIcon }).addTo(map).bindPopup(buildPopup(loc), { maxWidth: 300 });
                         markers.push({
                             name: (user + ' ' + dept).toLowerCase(),
                             displayName: user + (dept ? ' (' + dept + ')' : ''),
@@ -364,7 +400,7 @@
                 return response.json();
             })
             .then(function() {
-                showSuccess(btnElement, "✨ 저장 완료!", "#28a745");
+                showSuccess(btnElement, "✨ 저장 완료!", "#16a34a");
             })
             .catch(function(error) {
                 if (error.message === 'unauthorized') return;
@@ -375,7 +411,7 @@
         function copyAddress(addressText, btnElement) {
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(addressText).then(function() {
-                    showSuccess(btnElement, "📋 복사 완료!", "#fd7e14");
+                    showSuccess(btnElement, "📋 복사 완료!", "#16a34a");
                 }).catch(function() { fallbackCopy(addressText, btnElement); });
             } else { fallbackCopy(addressText, btnElement); }
         }
@@ -388,7 +424,7 @@
             textArea.focus();
             textArea.select();
             try {
-                if (document.execCommand('copy')) { showSuccess(btnElement, "📋 복사 완료!", "#fd7e14"); }
+                if (document.execCommand('copy')) { showSuccess(btnElement, "📋 복사 완료!", "#16a34a"); }
                 else { alert("복사에 실패했습니다."); }
             } catch (err) { alert("복사를 지원하지 않는 환경입니다."); }
             document.body.removeChild(textArea);
@@ -397,11 +433,14 @@
         function showSuccess(btnElement, message, successColor) {
             var originalText = btnElement.innerText;
             var originalBg = btnElement.style.backgroundColor;
+            var originalColor = btnElement.style.color;
             btnElement.innerText = message;
             btnElement.style.backgroundColor = successColor;
+            btnElement.style.color = '#fff';
             setTimeout(function() {
                 btnElement.innerText = originalText;
                 btnElement.style.backgroundColor = originalBg;
+                btnElement.style.color = originalColor;
             }, 1500);
         }
 
