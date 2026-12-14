@@ -2,8 +2,10 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>JEOL NMR MAP</title>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 
     <!-- 🌟 모바일 홈 화면 즐겨찾기 및 브라우저 아이콘(Favicon) 설정 🌟 -->
     <link rel="icon" href="favicon.png" type="image/png" />
@@ -13,27 +15,29 @@
     <meta name="apple-mobile-web-app-title" content="JEOL NMR MAP" />
     <style>
         html, body { margin: 0; padding: 0; height: 100%; font-family: sans-serif; overflow: hidden; display: flex; flex-direction: column; background: #2c3e50; }
-        
-        #login-screen { 
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #2c3e50; z-index: 99999; 
-            display: flex; flex-direction: column; align-items: center; justify-content: center; 
+
+        #login-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #2c3e50; z-index: 99999;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
         }
         .login-box { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); text-align: center; width: 85%; max-width: 320px; box-sizing: border-box; }
         .login-box h3 { margin-top: 0; color: #2c3e50; }
         .login-box input { padding: 10px; font-size: 15px; width: 100%; margin: 10px 0; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
         .login-box button { padding: 10px; font-size: 15px; width: 100%; background: #2c3e50; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .login-box button:disabled { opacity: 0.6; cursor: default; }
 
         #app { display: none; flex-direction: column; height: 100%; width: 100%; }
 
         #header { padding: 10px 12px; background: #2c3e50; color: white; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; flex-shrink: 0; z-index: 1001; border-bottom: 1px solid #1a252f; }
         #header h2 { margin: 0; font-size: 16px; }
-        
+
         .header-right { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
         .search-container { position: relative; display: flex; gap: 4px; }
         .search-container input { padding: 6px 8px; font-size: 13px; width: 150px; border: none; border-radius: 4px; }
         .search-container button, .loc-btn { padding: 6px 10px; font-size: 13px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
         .loc-btn { background: #28a745; }
-        
+        .logout-btn { background: #6c757d; }
+
         #autocomplete-list {
             position: absolute; top: 35px; left: 0; right: 45px; background: white; border: 1px solid #ccc; border-top: none;
             z-index: 2000; max-height: 200px; overflow-y: auto; border-radius: 0 0 4px 4px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
@@ -42,30 +46,30 @@
         .autocomplete-item:hover { background-color: #f8f9fa; color: #007bff; font-weight: bold; }
 
         #map { flex-grow: 1; width: 100%; z-index: 1; }
-        
+
         /* 팝업창 내부 스타일 */
-        .popup-box { font-size: 13px; line-height: 1.4; width: 270px; }
+        .popup-box { font-size: 13px; line-height: 1.4; width: 270px; max-width: 100%; }
         .popup-box b { font-size: 15px; color: #2c3e50; }
-        
+
         .address-display { font-size: 12px; color: #555; margin-top: 4px; background: #f8f9fa; padding: 6px; border-radius: 4px; border: 1px solid #e9ecef; }
         .label-text { font-size: 11px; font-weight: bold; color: #666; margin-top: 8px; display: block; }
         .input-box { width: 100%; padding: 5px 6px; font-size: 12px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
         .memo-area { width: 100%; height: 40px; padding: 5px 6px; font-size: 12px; border: 1px solid #ccc; border-radius: 4px; resize: none; box-sizing: border-box; }
-        
+
         .row-group { display: flex; gap: 4px; margin-top: 4px; }
-        
+
         /* 눈에 잘 띄는 주황색 계열의 '기본주소 복사' 버튼 스타일 */
-        .copy-btn { 
-            margin-top: 5px; 
-            width: 100%; 
-            padding: 6px; 
-            background-color: #fd7e14; 
-            color: white; 
-            border: none; 
-            border-radius: 4px; 
-            cursor: pointer; 
-            font-weight: bold; 
-            font-size: 12px; 
+        .copy-btn {
+            margin-top: 5px;
+            width: 100%;
+            padding: 6px;
+            background-color: #fd7e14;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 12px;
             box-shadow: 0 2px 4px rgba(0,0,0,0.15);
         }
         .copy-btn:hover { background-color: #e8590c; }
@@ -79,8 +83,8 @@
         <div class="login-box">
             <h3>🔒 보안 접속</h3>
             <p style="font-size: 13px; color: #666;">접속 비밀번호를 입력해주세요.</p>
-            <input type="password" id="password-input" placeholder="비밀번호 입력">
-            <button onclick="checkPassword()">확인</button>
+            <input type="password" id="password-input" placeholder="비밀번호 입력" autocomplete="current-password">
+            <button id="login-btn" onclick="checkPassword()">확인</button>
         </div>
     </div>
 
@@ -94,32 +98,98 @@
                     <button onclick="searchLocation()">검색</button>
                     <div id="autocomplete-list"></div>
                 </div>
+                <button class="loc-btn logout-btn" onclick="logout()">로그아웃</button>
             </div>
         </div>
         <div id="map"></div>
     </div>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script>
-        var correctPassword = "jk5501"; 
-        var SHEET_API_URL = "https://sheetdb.io/api/v1/mmorvfgec91tr"; 
+        // 비밀번호와 SheetDB 주소는 더 이상 이 파일에 없습니다. 중계 서버(Worker) 주소만 적어 주세요.
+        var API_BASE = "https://nmr-map-api.feel2verygood.workers.dev";
+        var TOKEN_KEY = "nmr_token";
+
+        /* ---------- 토큰 보관 / API 호출 ---------- */
+
+        function getToken() {
+            try { return sessionStorage.getItem(TOKEN_KEY); } catch (e) { return null; }
+        }
+        function setToken(t) {
+            try {
+                if (t) sessionStorage.setItem(TOKEN_KEY, t);
+                else sessionStorage.removeItem(TOKEN_KEY);
+            } catch (e) {}
+        }
+
+        function api(path, options) {
+            options = options || {};
+            var headers = { "Content-Type": "application/json" };
+            var token = getToken();
+            if (token) headers["Authorization"] = "Bearer " + token;
+            return fetch(API_BASE + path, Object.assign({}, options, { headers: headers })).then(function(res) {
+                if (res.status === 401) {
+                    logout(true);
+                    throw new Error("unauthorized");
+                }
+                return res;
+            });
+        }
+
+        /* ---------- 로그인 / 로그아웃 ---------- */
+
+        function showApp() {
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('app').style.display = 'flex';
+            setTimeout(function() { map.invalidateSize(); }, 100);
+            loadMapData();
+        }
 
         function checkPassword() {
-            var inputVal = document.getElementById('password-input').value;
-            if (inputVal === correctPassword) {
-                document.getElementById('login-screen').style.display = 'none';
-                document.getElementById('app').style.display = 'flex';
-                setTimeout(function() { map.invalidateSize(); }, 100);
-                loadMapData();
-            } else {
-                alert("비밀번호가 틀렸습니다!");
-                document.getElementById('password-input').value = "";
-            }
+            var input = document.getElementById('password-input');
+            var btn = document.getElementById('login-btn');
+            var inputVal = input.value;
+            if (!inputVal) return;
+
+            btn.disabled = true;
+            fetch(API_BASE + "/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ password: inputVal })
+            })
+            .then(function(res) {
+                return res.json().then(function(body) { return { ok: res.ok, body: body }; });
+            })
+            .then(function(r) {
+                if (r.ok && r.body && r.body.token) {
+                    setToken(r.body.token);
+                    input.value = "";
+                    showApp();
+                } else {
+                    alert("비밀번호가 틀렸습니다!");
+                    input.value = "";
+                }
+            })
+            .catch(function() {
+                alert("서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요.");
+            })
+            .then(function() { btn.disabled = false; });
+        }
+
+        function logout(expired) {
+            setToken(null);
+            clearMarkers();
+            document.getElementById('app').style.display = 'none';
+            document.getElementById('login-screen').style.display = 'flex';
+            if (expired === true) alert("로그인이 만료되었습니다. 다시 접속해주세요.");
         }
 
         document.getElementById('password-input').addEventListener('keypress', function(e) {
             if (e.key === 'Enter') { checkPassword(); }
         });
+
+        /* ---------- 지도 ---------- */
 
         var map = L.map('map').setView([36.3504, 127.3845], 7);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -130,52 +200,120 @@
         var markers = [];
         var myLocationMarker = null;
 
+        function clearMarkers() {
+            markers.forEach(function(m) { map.removeLayer(m.marker); });
+            markers = [];
+        }
+
+        // 시트 값이 비어 있거나 'NaN'이면 빈 문자열로
+        function clean(v) {
+            if (v === null || v === undefined) return "";
+            v = String(v);
+            return v === 'NaN' ? "" : v;
+        }
+
+        function el(tag, className, text) {
+            var e = document.createElement(tag);
+            if (className) e.className = className;
+            if (text !== undefined) e.textContent = text;
+            return e;
+        }
+
+        // 사용자 데이터는 모두 textContent / value 로만 넣어서 HTML로 해석되지 않게 합니다.
+        function buildPopup(loc) {
+            var user = clean(loc.사용자);
+            var dept = clean(loc.부서);
+            var baseAddress = clean(loc.주소).trim();
+            var detailAddress = clean(loc.상세주소);
+            var currentMemo = clean(loc.메모);
+
+            // 수정 대상 행 식별: ID 열이 있으면 ID, 없으면 사용자 이름
+            var rowKey = clean(loc.ID)
+                ? { column: "ID", value: clean(loc.ID) }
+                : { column: "사용자", value: user };
+
+            var box = el('div', 'popup-box');
+            box.appendChild(el('b', null, user));
+            if (dept) box.appendChild(document.createTextNode(' (' + dept + ')'));
+
+            var addr = el('div', 'address-display');
+            addr.appendChild(document.createTextNode('📍 '));
+            addr.appendChild(el('b', null, '기본 주소:'));
+            addr.appendChild(document.createElement('br'));
+            addr.appendChild(document.createTextNode(baseAddress));
+            box.appendChild(addr);
+
+            var copyBtn = el('button', 'copy-btn', '📋 기본주소 복사');
+            copyBtn.addEventListener('click', function() { copyAddress(baseAddress, copyBtn); });
+            box.appendChild(copyBtn);
+
+            box.appendChild(el('span', 'label-text', '상세주소 (건물/층수)'));
+            var detailInput = el('input', 'input-box');
+            detailInput.type = 'text';
+            detailInput.maxLength = 200;
+            detailInput.value = detailAddress;
+            detailInput.placeholder = '예: 약학관 2층';
+            box.appendChild(detailInput);
+
+            var row1 = el('div', 'row-group');
+            var detailBtn = el('button', 'save-btn', '💾 상세주소 저장');
+            detailBtn.addEventListener('click', function() {
+                saveField(rowKey, '상세주소', detailInput.value, detailBtn);
+            });
+            row1.appendChild(detailBtn);
+            box.appendChild(row1);
+
+            box.appendChild(el('span', 'label-text', '특이사항 및 메모'));
+            var memoArea = el('textarea', 'memo-area');
+            memoArea.maxLength = 500;
+            memoArea.value = currentMemo;
+            memoArea.placeholder = '특이사항 입력...';
+            box.appendChild(memoArea);
+
+            var row2 = el('div', 'row-group');
+            var memoBtn = el('button', 'save-btn', '💾 메모 저장');
+            memoBtn.style.backgroundColor = '#17a2b8';
+            memoBtn.addEventListener('click', function() {
+                saveField(rowKey, '메모', memoArea.value, memoBtn);
+            });
+            row2.appendChild(memoBtn);
+            box.appendChild(row2);
+
+            return box;
+        }
+
         function loadMapData() {
-            fetch(SHEET_API_URL)
-                .then(response => response.json())
-                .then(locations => {
-                    locations.forEach(function(loc, index) {
+            api('/locations')
+                .then(function(response) {
+                    if (!response.ok) throw new Error('서버 응답 오류');
+                    return response.json();
+                })
+                .then(function(locations) {
+                    clearMarkers();
+                    if (!Array.isArray(locations)) return;
+                    locations.forEach(function(loc) {
                         var lat = parseFloat(loc.위도);
                         var lng = parseFloat(loc.경도);
                         if (isNaN(lat) || isNaN(lng)) return;
 
-                        var baseAddress = loc.주소 ? loc.주소.trim() : "";
-                        var detailAddress = loc.상세주소 && loc.상세주소 !== 'NaN' ? loc.상세주소 : "";
-                        var currentMemo = loc.메모 && loc.메모 !== 'NaN' ? loc.메모 : "";
-                        var deptInfo = loc.부서 && loc.부서 !== 'NaN' ? '(' + loc.부서 + ')' : '';
+                        var user = clean(loc.사용자);
+                        var dept = clean(loc.부서);
 
-                        // 팝업창 구성: 기본주소 바로 아래에 눈에 띄는 주황색 '기본주소 복사' 버튼 배치
-                        var popupContent = '<div class="popup-box">' +
-                            '<b>' + loc.사용자 + '</b> ' + deptInfo + '<br>' +
-                            '<div class="address-display">📍 <b>기본 주소:</b><br>' + baseAddress + '</div>' +
-                            
-                            // 기본주소 바로 아래로 이동한 복사 버튼 (주황색 포인트)
-                            '<button class="copy-btn" onclick="copyAddress(\'' + baseAddress.replace(/'/g, "\\'") + '\', this)">📋 기본주소 복사</button>' +
-                            
-                            '<span class="label-text">상세주소 (건물/층수)</span>' +
-                            '<input type="text" id="detail-' + index + '" class="input-box" value="' + detailAddress + '" placeholder="예: 약학관 2층">' +
-                            '<div class="row-group">' +
-                                '<button class="save-btn" onclick="saveField(\'' + loc.사용자 + '\', \'상세주소\', \'detail-' + index + '\', this)">💾 상세주소 저장</button>' +
-                            '</div>' +
-                            
-                            '<span class="label-text">특이사항 및 메모</span>' +
-                            '<textarea id="memo-' + index + '" class="memo-area" placeholder="특이사항 입력...">' + currentMemo + '</textarea>' +
-                            '<div class="row-group">' +
-                                '<button class="save-btn" style="background-color: #17a2b8;" onclick="saveField(\'' + loc.사용자 + '\', \'메모\', \'memo-' + index + '\', this)">💾 메모 저장</button>' +
-                            '</div>' +
-                            '</div>';
-
-                        var marker = L.marker([lat, lng]).addTo(map).bindPopup(popupContent);
-                        markers.push({ 
-                            name: (loc.사용자 + ' ' + (loc.부서 || '')).toLowerCase(), 
-                            displayName: loc.사용자 + (loc.부서 && loc.부서 !== 'NaN' ? ' (' + loc.부서 + ')' : ''),
-                            marker: marker, 
-                            lat: lat, 
-                            lng: lng 
+                        var marker = L.marker([lat, lng]).addTo(map).bindPopup(buildPopup(loc), { maxWidth: 300 });
+                        markers.push({
+                            name: (user + ' ' + dept).toLowerCase(),
+                            displayName: user + (dept ? ' (' + dept + ')' : ''),
+                            marker: marker,
+                            lat: lat,
+                            lng: lng
                         });
                     });
                 })
-                .catch(error => console.error('데이터 로드 실패:', error));
+                .catch(function(error) {
+                    if (error.message === 'unauthorized') return;
+                    console.error('데이터 로드 실패:', error);
+                    alert("데이터를 불러오지 못했습니다. 네트워크 연결을 확인해주세요.");
+                });
         }
 
         function panToMyPosition() {
@@ -183,7 +321,7 @@
                 alert("이 브라우저는 위치 정보를 지원하지 않습니다.");
                 return;
             }
-            
+
             navigator.geolocation.getCurrentPosition(function(position) {
                 var lat = position.coords.latitude;
                 var lng = position.coords.longitude;
@@ -204,34 +342,32 @@
                 }).addTo(map).bindPopup("<b>📍 현재 나의 위치</b>").openPopup();
             }, function(error) {
                 alert("위치 정보를 가져올 수 없습니다. GPS(위치 서비스) 권한이 켜져 있는지 확인해주세요.");
-            }, { 
-                enableHighAccuracy: true, 
-                timeout: 10000, 
-                maximumAge: 0 
+            }, {
+                enableHighAccuracy: true,
+                timeout: 10000,
+                maximumAge: 0
             });
         }
 
-        function saveField(userName, fieldName, inputId, btnElement) {
-            var val = document.getElementById(inputId).value;
-            var updateData = {};
-            updateData[fieldName] = val;
-
-            fetch(SHEET_API_URL + '/사용자/' + encodeURIComponent(userName), {
-                method: 'PUT',
-                headers: {
-                    'Accept': 'application/json',
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ data: updateData })
+        function saveField(rowKey, fieldName, value, btnElement) {
+            api('/update', {
+                method: 'POST',
+                body: JSON.stringify({
+                    keyColumn: rowKey.column,
+                    keyValue: rowKey.value,
+                    field: fieldName,
+                    value: value
+                })
             })
-            .then(response => {
+            .then(function(response) {
                 if (!response.ok) throw new Error('서버 응답 오류');
                 return response.json();
             })
-            .then(data => {
+            .then(function() {
                 showSuccess(btnElement, "✨ 저장 완료!", "#28a745");
             })
-            .catch(error => {
+            .catch(function(error) {
+                if (error.message === 'unauthorized') return;
                 alert("저장에 실패했습니다. 네트워크 연결을 확인해주세요.");
             });
         }
@@ -313,11 +449,14 @@
         }
 
         document.getElementById('search-input').addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') { 
+            if (e.key === 'Enter') {
                 document.getElementById('autocomplete-list').innerHTML = "";
-                searchLocation(); 
+                searchLocation();
             }
         });
+
+        // 이전에 로그인한 토큰이 남아 있으면(같은 탭) 바로 들어갑니다. 만료됐다면 로그인 화면으로 돌아갑니다.
+        if (getToken()) { showApp(); }
     </script>
 </body>
 </html>
