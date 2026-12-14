@@ -109,6 +109,10 @@
         .copy-btn:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
         .save-btn { flex: 1; padding: 8px; font-size: 12px; font-weight: 600; color: #fff; background: var(--btn); border: 0; border-radius: 10px; cursor: pointer; transition: filter .15s; }
         .save-btn:hover { filter: brightness(1.1); }
+        .navi-row { display: flex; gap: 6px; margin-top: 4px; }
+        .navi-btn { flex: 1; padding: 8px 4px; font-size: 12px; font-weight: 600; color: var(--text); background: var(--solid); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; transition: border-color .15s, background .15s; white-space: nowrap; }
+        .navi-btn::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; background: var(--dot, var(--accent)); }
+        .navi-btn:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
     </style>
 </head>
 <body>
@@ -257,6 +261,56 @@
             return e;
         }
 
+        // ---------- 길안내 (카카오맵 / 티맵 / 네이버지도) ----------
+        var UA = navigator.userAgent;
+        var IS_ANDROID = /Android/i.test(UA);
+        var IS_IOS = /iPhone|iPad|iPod/i.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        var IS_MOBILE = IS_ANDROID || IS_IOS;
+        var NAVI_APPNAME = encodeURIComponent(location.origin + location.pathname);
+
+        var NAVI = {
+            kakao: {
+                label: '카카오맵', color: '#fae100', android: 'net.daum.android.map', ios: 'https://apps.apple.com/kr/app/id304608425',
+                scheme: function(p) { return 'kakaomap://route?ep=' + p.lat + ',' + p.lng + '&by=CAR'; },
+                web: function(p) { return 'https://map.kakao.com/link/to/' + p.name + ',' + p.lat + ',' + p.lng; }
+            },
+            tmap: {
+                label: '티맵', color: '#ef3340', android: 'com.skt.tmap.ku', ios: 'https://apps.apple.com/kr/app/id431589174',
+                scheme: function(p) { return 'tmap://route?goalname=' + p.name + '&goalx=' + p.lng + '&goaly=' + p.lat; },
+                web: null
+            },
+            naver: {
+                label: '네이버지도', color: '#03c75a', android: 'com.nhn.android.nmap', ios: 'https://apps.apple.com/kr/app/id311867728',
+                scheme: function(p) { return 'nmap://navigation?dlat=' + p.lat + '&dlng=' + p.lng + '&dname=' + p.name + '&appname=' + NAVI_APPNAME; },
+                web: function(p) { return 'https://map.naver.com/p/search/' + p.addr; }
+            }
+        };
+
+        function openNavi(key, name, lat, lng, addr) {
+            var app = NAVI[key];
+            var p = {
+                name: encodeURIComponent((name || '목적지').replace(/,/g, ' ')),
+                lat: lat, lng: lng,
+                addr: encodeURIComponent(addr || name || '')
+            };
+            if (!IS_MOBILE) {
+                if (app.web) window.open(app.web(p), '_blank', 'noopener');
+                return;
+            }
+            var scheme = app.scheme(p);
+            if (IS_ANDROID) {
+                // 앱이 없으면 구글 플레이로 자동 이동
+                var m = scheme.match(/^([a-z]+):\/\/(.*)$/);
+                window.location.href = 'intent://' + m[2] + '#Intent;scheme=' + m[1] +
+                    ';action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=' + app.android + ';end';
+                return;
+            }
+            // iOS: 앱이 안 열리면 1.5초 뒤 앱스토어로
+            var timer = setTimeout(function() { window.location.href = app.ios; }, 1500);
+            document.addEventListener('visibilitychange', function() { if (document.hidden) clearTimeout(timer); });
+            window.location.href = scheme;
+        }
+
         // 사용자 데이터는 모두 textContent / value 로만 넣어서 HTML로 해석되지 않게 합니다.
         function buildPopup(loc) {
             var user = clean(loc.사용자);
@@ -283,6 +337,19 @@
             var copyBtn = el('button', 'copy-btn', '기본주소 복사');
             copyBtn.addEventListener('click', function() { copyAddress(baseAddress, copyBtn); });
             box.appendChild(copyBtn);
+
+            var naviLat = parseFloat(loc.위도), naviLng = parseFloat(loc.경도);
+            box.appendChild(el('span', 'label-text', '길안내'));
+            var naviRow = el('div', 'navi-row');
+            ['kakao', 'tmap', 'naver'].forEach(function(key) {
+                var app = NAVI[key];
+                if (!IS_MOBILE && !app.web) return; // 티맵은 휴대폰에서만
+                var b = el('button', 'navi-btn', app.label);
+                b.style.setProperty('--dot', app.color);
+                b.addEventListener('click', function() { openNavi(key, user, naviLat, naviLng, baseAddress); });
+                naviRow.appendChild(b);
+            });
+            box.appendChild(naviRow);
 
             box.appendChild(el('span', 'label-text', '상세주소 (건물/층수)'));
             var detailInput = el('input', 'input-box');
