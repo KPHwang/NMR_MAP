@@ -114,7 +114,9 @@
             #sheet .navi-btn { padding: 13px 4px; font-size: 14px; border-radius: 12px; }
             #sheet .copy-btn, #sheet .save-btn { padding: 12px; font-size: 13px; border-radius: 12px; }
             #sheet .input-box, #sheet .memo-area { padding: 11px 12px; font-size: 16px; border-radius: 12px; }
-            #sheet .memo-area { height: 76px; }
+            #sheet .contact-box { padding: 10px 10px 10px 14px; }
+            #sheet .contact-name { font-size: 15px; }
+            #sheet .tel-btn { padding: 11px 16px; font-size: 15px; border-radius: 12px; }
         }
 
         /* 팝업 */
@@ -130,6 +132,12 @@
         .input-box, .memo-area { width: 100%; padding: 8px 10px; font-size: 13px; }
         .memo-area { height: 56px; resize: none; }
         .row-group { display: flex; gap: 6px; margin-top: 6px; }
+        .contact-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: 12px; }
+        .contact-name { font-size: 13px; font-weight: 600; color: var(--text); word-break: keep-all; }
+        .tel-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; font-size: 13px; font-weight: 700; color: #fff; background: var(--btn); border-radius: 10px; text-decoration: none; white-space: nowrap; transition: filter .15s; }
+        .tel-btn::before { content: "☎"; font-size: 12px; }
+        .tel-btn:hover { filter: brightness(1.1); }
+        .memo-view { margin-top: 2px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, transparent); font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; user-select: text; -webkit-user-select: text; }
         .copy-btn { margin-top: 8px; width: 100%; padding: 8px; font-size: 12px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border: 0; border-radius: 10px; cursor: pointer; transition: background .15s; }
         .copy-btn:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
         .save-btn { flex: 1; padding: 8px; font-size: 12px; font-weight: 600; color: #fff; background: var(--btn); border: 0; border-radius: 10px; cursor: pointer; transition: filter .15s; }
@@ -283,6 +291,22 @@
             return v === 'NaN' ? "" : v;
         }
 
+        // 시트의 여러 열 이름 중 값이 있는 것을 찾아 돌려줍니다.
+        function pick(loc, keys) {
+            for (var i = 0; i < keys.length; i++) {
+                var v = clean(loc[keys[i]]).trim();
+                if (v) return v;
+            }
+            return '';
+        }
+
+        // 전화번호에서 숫자만 남기고, 시트에서 맨 앞 0이 사라진 휴대폰 번호(10..)는 0을 붙여 줍니다.
+        function normalizeTel(v) {
+            var d = String(v || '').replace(/[^0-9+]/g, '');
+            if (/^1\d{8,9}$/.test(d)) d = '0' + d;
+            return d;
+        }
+
         function el(tag, className, text) {
             var e = document.createElement(tag);
             if (className) e.className = className;
@@ -422,7 +446,6 @@
             var dept = clean(loc.부서);
             var baseAddress = clean(loc.주소).trim();
             var detailAddress = clean(loc.상세주소);
-            var currentMemo = clean(loc.메모);
 
             // 수정 대상 행 식별: ID 열이 있으면 ID, 없으면 사용자 이름
             var rowKey = clean(loc.ID)
@@ -432,6 +455,26 @@
             var box = el('div', 'popup-box');
             box.appendChild(el('b', null, user));
             if (dept) box.appendChild(document.createTextNode(' (' + dept + ')'));
+
+            var contactName = pick(loc, ['담당자', '사용자이름', '이름']);
+            var contactPhone = pick(loc, ['연락처', '전화번호', '전화']);
+            var tel = normalizeTel(contactPhone);
+            if (contactName || tel) {
+                var contact = el('div', 'contact-box');
+                contact.appendChild(el('span', 'contact-name', contactName || '연락처'));
+                if (tel) {
+                    var rawDigits = contactPhone.replace(/[^0-9+]/g, '');
+                    var call = el('a', 'tel-btn', tel !== rawDigits ? '0' + contactPhone : contactPhone);
+                    call.href = 'tel:' + tel;
+                    call.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        copyAddress(tel, call); // 번호 복사
+                        if (IS_MOBILE) setTimeout(function() { window.location.href = 'tel:' + tel; }, 250); // 전화앱 열기
+                    });
+                    contact.appendChild(call);
+                }
+                box.appendChild(contact);
+            }
 
             var addr = el('div', 'address-display');
             addr.appendChild(el('b', null, '기본 주소:'));
@@ -474,20 +517,13 @@
             row1.appendChild(detailBtn);
             box.appendChild(row1);
 
-            box.appendChild(el('span', 'label-text', '특이사항 및 메모'));
-            var memoArea = el('textarea', 'memo-area');
-            memoArea.maxLength = 500;
-            memoArea.value = currentMemo;
-            memoArea.placeholder = '특이사항 입력...';
-            box.appendChild(memoArea);
+            // 시트의 메모 열에 내용이 있는 기관만 읽기 전용으로 보여 줍니다 (길게 눌러 선택·복사 가능).
+            var memoText = clean(loc.메모).trim();
+            if (memoText) {
+                box.appendChild(el('span', 'label-text', '메모'));
+                box.appendChild(el('div', 'memo-view', memoText));
+            }
 
-            var row2 = el('div', 'row-group');
-            var memoBtn = el('button', 'save-btn', '메모 저장');
-            memoBtn.addEventListener('click', function() {
-                saveField(rowKey, '메모', memoArea.value, memoBtn);
-            });
-            row2.appendChild(memoBtn);
-            box.appendChild(row2);
 
             return box;
         }
