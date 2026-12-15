@@ -132,11 +132,12 @@
         .input-box, .memo-area { width: 100%; padding: 8px 10px; font-size: 13px; }
         .memo-area { height: 56px; resize: none; }
         .row-group { display: flex; gap: 6px; margin-top: 6px; }
-        .contact-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: 12px; }
+        .contact-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 0; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: 12px; }
         .contact-name { font-size: 13px; font-weight: 600; color: var(--text); word-break: keep-all; }
         .tel-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; font-size: 13px; font-weight: 700; color: #fff; background: var(--btn); border-radius: 10px; text-decoration: none; white-space: nowrap; transition: filter .15s; }
         .tel-btn::before { content: "☎"; font-size: 12px; }
         .tel-btn:hover { filter: brightness(1.1); }
+        .leaflet-container a.tel-btn, .leaflet-container a.tel-btn:visited, .leaflet-container a.tel-btn:hover { color: #fff; }
         .memo-view { margin-top: 2px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, transparent); font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; user-select: text; -webkit-user-select: text; }
         .copy-btn { margin-top: 8px; width: 100%; padding: 8px; font-size: 12px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border: 0; border-radius: 10px; cursor: pointer; transition: background .15s; }
         .copy-btn:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
@@ -456,6 +457,7 @@
             box.appendChild(el('b', null, user));
             if (dept) box.appendChild(document.createTextNode(' (' + dept + ')'));
 
+            var contactEl = null;
             var contactName = pick(loc, ['담당자', '사용자이름', '이름']);
             var contactPhone = pick(loc, ['연락처', '전화번호', '전화']);
             var tel = normalizeTel(contactPhone);
@@ -473,7 +475,9 @@
                     });
                     contact.appendChild(call);
                 }
-                box.appendChild(contact);
+                contactEl = el('div');
+                contactEl.appendChild(el('span', 'label-text', '담당자 · 연락처'));
+                contactEl.appendChild(contact);
             }
 
             var addr = el('div', 'address-display');
@@ -516,6 +520,7 @@
             });
             row1.appendChild(detailBtn);
             box.appendChild(row1);
+            if (contactEl) box.appendChild(contactEl);
 
             // 시트의 메모 열에 내용이 있는 기관만 읽기 전용으로 보여 줍니다 (길게 눌러 선택·복사 가능).
             var memoText = clean(loc.메모).trim();
