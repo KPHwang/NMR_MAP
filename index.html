@@ -67,6 +67,9 @@
         .search-container button:active, .loc-btn:active { transform: scale(.97); }
         .loc-btn { color: var(--text); background: var(--solid); border: 1px solid var(--line); }
         .logout-btn { color: var(--muted); }
+        .search-container .voice-btn { padding: 9px 10px; display: inline-flex; align-items: center; color: var(--text); background: var(--solid); border: 1px solid var(--line); }
+        .search-container .voice-btn.listening { color: #fff; background: #dc2626; border-color: #dc2626; animation: vpulse 1.1s ease-in-out infinite; }
+        @keyframes vpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(220,38,38,.5); } 50% { box-shadow: 0 0 0 6px rgba(220,38,38,0); } }
 
         #autocomplete-list { position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--solid); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); z-index: 2000; max-height: 240px; overflow-y: auto; }
         #autocomplete-list:empty { display: none; }
@@ -138,6 +141,10 @@
         .tel-btn::before { content: "☎"; font-size: 12px; }
         .tel-btn:hover { filter: brightness(1.1); }
         .leaflet-container a.tel-btn, .leaflet-container a.tel-btn:visited, .leaflet-container a.tel-btn:hover { color: #fff; }
+        .detail-memo-row { display: flex; gap: 8px; align-items: flex-start; }
+        .detail-memo-row .detail-col { flex: 0 0 calc(60% - 4px); min-width: 0; }
+        .detail-memo-row .memo-col { flex: 0 0 calc(40% - 4px); min-width: 0; }
+        .memo-col .memo-view { margin-top: 0; min-height: 35px; padding: 8px 10px; }
         .memo-view { margin-top: 2px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, transparent); font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; user-select: text; -webkit-user-select: text; }
         .copy-btn { margin-top: 8px; width: 100%; padding: 8px; font-size: 12px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border: 0; border-radius: 10px; cursor: pointer; transition: background .15s; }
         .copy-btn:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
@@ -166,7 +173,8 @@
             <div class="header-right">
                 <button class="loc-btn" onclick="panToMyPosition()">내 위치</button>
                 <div class="search-container">
-                    <input type="text" id="search-input" placeholder="기관명 또는 부서 입력" autocomplete="off">
+                    <input type="text" id="search-input" placeholder="기관명·초성 검색" autocomplete="off">
+                    <button type="button" id="voice-btn" class="voice-btn" aria-label="음성 검색" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
                     <button onclick="searchLocation()">검색</button>
                     <div id="autocomplete-list"></div>
                 </div>
@@ -285,6 +293,29 @@
             markers = [];
         }
 
+        // 초성 검색: 'ㅅㅇㄷ' → '서울대'. 글자와 초성을 섞어 쓰거나('서ㅇ대') 띄어쓰기가 달라도 찾습니다.
+        var CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+        function choOf(ch) {
+            var c = ch.charCodeAt(0) - 0xAC00;
+            return (c < 0 || c > 11171) ? ch : CHO[Math.floor(c / 588)];
+        }
+        function textMatches(text, kw) {
+            text = String(text).replace(/\s+/g, '');
+            kw = String(kw).replace(/\s+/g, '');
+            if (!kw) return false;
+            if (text.indexOf(kw) !== -1) return true;
+            if (!/[ㄱ-ㅎ]/.test(kw)) return false;
+            for (var i = 0; i + kw.length <= text.length; i++) {
+                var ok = true;
+                for (var j = 0; j < kw.length; j++) {
+                    var k = kw.charAt(j), t = text.charAt(i + j);
+                    if (/[ㄱ-ㅎ]/.test(k) ? choOf(t) !== k : k !== t) { ok = false; break; }
+                }
+                if (ok) return true;
+            }
+            return false;
+        }
+
         // 시트 값이 비어 있거나 'NaN'이면 빈 문자열로
         function clean(v) {
             if (v === null || v === undefined) return "";
@@ -396,6 +427,8 @@
             if (!item) return;
             if (isMobileView()) {
                 map.closePopup();
+                var ae = document.activeElement;
+                if (ae && ae.id === 'search-input') ae.blur();
                 openSheet(item);
             } else {
                 closeSheet();
@@ -429,6 +462,7 @@
         if (window.visualViewport) {
             var fitSheet = function() {
                 var vv = window.visualViewport;
+                if (!sheetEl.classList.contains('open') || !sheetEl.contains(document.activeElement)) { sheetEl.style.bottom = ''; sheetEl.style.maxHeight = ''; return; }
                 var kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
                 sheetEl.style.bottom = kb + 'px';
                 sheetEl.style.maxHeight = kb > 0 ? Math.max(200, vv.height - 16) + 'px' : '';
@@ -505,13 +539,14 @@
             naviWrap.appendChild(naviRow);
             if (asSheet) box.insertBefore(naviWrap, addr); else box.appendChild(naviWrap);
 
-            box.appendChild(el('span', 'label-text', '상세주소 (건물/층수)'));
+            var detailCol = el('div', 'detail-col');
+            detailCol.appendChild(el('span', 'label-text', '상세주소 (건물/층수)'));
             var detailInput = el('input', 'input-box');
             detailInput.type = 'text';
             detailInput.maxLength = 200;
             detailInput.value = detailAddress;
             detailInput.placeholder = '예: 약학관 2층';
-            box.appendChild(detailInput);
+            detailCol.appendChild(detailInput);
 
             var row1 = el('div', 'row-group');
             var detailBtn = el('button', 'save-btn', '상세주소 저장');
@@ -519,15 +554,23 @@
                 saveField(rowKey, '상세주소', detailInput.value, detailBtn);
             });
             row1.appendChild(detailBtn);
-            box.appendChild(row1);
-            if (contactEl) box.appendChild(contactEl);
+            detailCol.appendChild(row1);
 
-            // 시트의 메모 열에 내용이 있는 기관만 읽기 전용으로 보여 줍니다 (길게 눌러 선택·복사 가능).
+            // 메모(PW 등)가 있으면 상세주소 옆(왼쪽 60% : 오른쪽 40%)에 나란히 보여 줍니다. 없으면 상세주소만 전체 폭.
             var memoText = clean(loc.메모).trim();
             if (memoText) {
-                box.appendChild(el('span', 'label-text', '메모'));
-                box.appendChild(el('div', 'memo-view', memoText));
+                var split = el('div', 'detail-memo-row');
+                split.appendChild(detailCol);
+                var memoCol = el('div', 'memo-col');
+                memoCol.appendChild(el('span', 'label-text', '메모'));
+                memoCol.appendChild(el('div', 'memo-view', memoText));
+                split.appendChild(memoCol);
+                box.appendChild(split);
+            } else {
+                box.appendChild(detailCol);
             }
+            if (contactEl) box.appendChild(contactEl);
+
 
 
             return box;
@@ -668,7 +711,7 @@
             if (!keyword) return;
 
             var matches = markers.filter(function(item) {
-                return item.name.includes(keyword);
+                return textMatches(item.name, keyword);
             }).slice(0, 10);
 
             matches.forEach(function(match) {
@@ -695,7 +738,7 @@
             var keyword = document.getElementById('search-input').value.trim().toLowerCase();
             document.getElementById('autocomplete-list').innerHTML = "";
             if (!keyword) { alert("검색할 기관명 또는 부서를 입력해주세요."); return; }
-            var found = markers.find(function(item) { return item.name.includes(keyword); });
+            var found = markers.find(function(item) { return textMatches(item.name, keyword); });
             if (found) {
                 map.setView([found.lat, found.lng], 16);
                 openLoc(found);
@@ -710,6 +753,44 @@
                 searchLocation();
             }
         });
+
+        // 음성 검색 (지원하는 브라우저에서만 마이크 버튼이 나타납니다)
+        (function() {
+            var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            var btn = document.getElementById('voice-btn');
+            if (!SR || !btn) return;
+            btn.style.display = '';
+            var rec = null, listening = false;
+            btn.addEventListener('click', function() {
+                if (listening && rec) { rec.stop(); return; }
+                rec = new SR();
+                rec.lang = 'ko-KR';
+                rec.interimResults = false;
+                rec.maxAlternatives = 1;
+                rec.onstart = function() { listening = true; btn.classList.add('listening'); };
+                rec.onend = function() { listening = false; btn.classList.remove('listening'); };
+                rec.onerror = function(e) {
+                    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+                        alert('마이크 사용이 허용되지 않았습니다. 브라우저 설정에서 이 사이트의 마이크 권한을 허용해주세요.');
+                    } else if (e.error !== 'no-speech' && e.error !== 'aborted') {
+                        alert('음성 인식에 실패했습니다. 다시 시도해주세요.');
+                    }
+                };
+                rec.onresult = function(e) {
+                    var text = e.results[0][0].transcript.replace(/[.,!?。]/g, '').trim();
+                    var input = document.getElementById('search-input');
+                    input.value = text;
+                    input.dispatchEvent(new Event('input')); // 자동완성 목록 표시
+                    var hits = markers.filter(function(m) { return textMatches(m.name, text.toLowerCase()); });
+                    if (hits.length === 1) searchLocation();          // 하나면 바로 이동
+                    else if (hits.length === 0) alert('"' + text + '" 와(과) 일치하는 기관을 찾을 수 없습니다.');
+                };
+                rec.start();
+            });
+        })();
+
+        // 휴대폰: 검색창을 누르면 열려 있던 시트를 닫아 검색창이 가려지지 않게 합니다.
+        document.getElementById('search-input').addEventListener('focus', function() { if (isMobileView()) closeSheet(); });
 
         // 이전에 로그인한 토큰이 남아 있으면(같은 탭) 바로 들어갑니다. 만료됐다면 로그인 화면으로 돌아갑니다.
         if (getToken()) { showApp(); }
