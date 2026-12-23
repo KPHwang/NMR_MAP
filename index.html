@@ -51,7 +51,7 @@
         input[type=text]:focus, input[type=password]:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 
         /* 지도 전체화면 + 떠 있는 상단바 */
-        #app { display: none; position: relative; height: 100%; width: 100%; }
+        #app { display: none; position: relative; height: 100%; width: 100%; overflow: hidden; }
         #map { position: absolute; inset: 0; z-index: 1; }
         #header { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 1001; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
             padding: 10px 12px 10px 16px; background: var(--surface); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4);
@@ -121,6 +121,36 @@
             #sheet .contact-box { padding: 10px 10px 10px 14px; }
             #sheet .contact-name { font-size: 15px; }
             #sheet .tel-btn { padding: 11px 16px; font-size: 15px; border-radius: 12px; }
+        }
+
+        /* PC: 오른쪽 정보 패널 (상단바 아래, 지도를 가리지 않는 쪽) */
+        @media (min-width: 641px) {
+            #sheet { display: flex; flex-direction: column; position: absolute; top: 88px; right: 12px; bottom: 12px; width: min(390px, 46vw); z-index: 1500;
+                background: var(--solid); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow);
+                transform: translateX(calc(100% + 30px)); transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+            #sheet.open { transform: translateX(0); }
+            #sheet-handle { display: none; }
+            #sheet-close { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border: 0; border-radius: 50%; font-size: 15px; color: var(--muted); background: color-mix(in srgb, var(--text) 7%, transparent); cursor: pointer; z-index: 2; }
+            #sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 18px 16px; }
+            #sheet .popup-box { width: 100%; font-size: 14px; }
+            #sheet .popup-box b { font-size: 18px; }
+            #sheet .popup-box > .rel:first-child { display: inline-block; max-width: calc(100% - 44px); vertical-align: top; }
+            #sheet .navi-btn { padding: 11px 4px; font-size: 14px; }
+            #sheet .copy-btn, #sheet .save-btn { padding: 10px; font-size: 13px; }
+            #sheet .input-box { padding: 9px 12px; font-size: 14px; }
+            #sheet .contact-name { font-size: 14px; }
+            #sheet .tel-btn { padding: 9px 14px; font-size: 14px; }
+            .leaflet-bottom.leaflet-right { transition: right .25s, margin-right .25s; }
+            #app.panel-open .leaflet-bottom.leaflet-right { right: min(390px, 46vw); margin-right: 22px; }
+        }
+
+        /* 선택한 핀 강조 */
+        .pin.sel { --halo: var(--btn); }
+        .pin.jeol.sel { --halo: #1d44a0; }
+        .pin.sel span { animation: pinpulse 1.4s ease-in-out infinite; }
+        @keyframes pinpulse {
+            0%, 100% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--halo) 38%, transparent), 0 4px 10px rgba(15,26,31,.4); }
+            50% { box-shadow: 0 0 0 11px color-mix(in srgb, var(--halo) 12%, transparent), 0 4px 10px rgba(15,26,31,.4); }
         }
 
         /* 팝업 */
@@ -431,45 +461,65 @@
 
         function isMobileView() { return window.matchMedia('(max-width: 640px)').matches; }
 
+        var selectedItem = null;
+        function setSelected(item) {
+            if (selectedItem && selectedItem !== item) {
+                var old = selectedItem.marker.getElement();
+                if (old) old.classList.remove('sel');
+                selectedItem.marker.setZIndexOffset(selectedItem.baseZ || 0);
+            }
+            selectedItem = item;
+            if (item) {
+                var cur = item.marker.getElement();
+                if (cur) cur.classList.add('sel');
+                item.marker.setZIndexOffset(3000);
+            }
+        }
+
         function openSheet(item) {
             sheetBody.innerHTML = '';
             sheetBody.appendChild(buildPopup(item.loc, true));
             sheetBody.scrollTop = 0;
-            sheetEl.classList.add('open');
-            // 핀이 시트와 상단바에 가리지 않는 가운데 지점에 오도록 지도를 옮깁니다.
-            var size = map.getSize();
+            var mobile = isMobileView();
             var headerBottom = document.getElementById('header').getBoundingClientRect().bottom;
-            var visible = size.y - sheetEl.offsetHeight;
-            var targetY = (visible - headerBottom > 60) ? headerBottom + (visible - headerBottom) / 2 : headerBottom + 30;
+            sheetEl.style.top = mobile ? '' : (headerBottom + 10) + 'px'; // PC: 상단바 바로 아래부터
+            sheetEl.classList.add('open');
+            document.getElementById('app').classList.add('panel-open');
+            setSelected(item);
+            // 선택한 핀이 패널·상단바에 가리지 않는 가운데 지점에 오도록 지도를 옮깁니다.
+            var size = map.getSize();
             var z = map.getZoom();
-            var pt = map.project([item.lat, item.lng], z).add([0, size.y / 2 - targetY]);
+            var tx = size.x / 2, ty;
+            if (mobile) {
+                var visible = size.y - sheetEl.offsetHeight;
+                ty = (visible - headerBottom > 60) ? headerBottom + (visible - headerBottom) / 2 : headerBottom + 30;
+            } else {
+                tx = (size.x - sheetEl.offsetWidth - 24) / 2;
+                ty = headerBottom + (size.y - headerBottom) / 2;
+            }
+            var pt = map.project([item.lat, item.lng], z).add([size.x / 2 - tx, size.y / 2 - ty]);
             map.setView(map.unproject(pt, z), z, { animate: true });
         }
 
         function closeSheet() {
             sheetEl.classList.remove('open');
+            document.getElementById('app').classList.remove('panel-open');
+            setSelected(null);
             if (document.activeElement && sheetEl.contains(document.activeElement)) document.activeElement.blur();
         }
 
-        // 휴대폰 화면이면 시트, PC면 기존 팝업
+        // 핀·검색 결과를 고르면 정보를 보여 줍니다 (휴대폰: 아래 시트 / PC: 오른쪽 패널)
         function openLoc(item) {
             if (!item) return;
-            if (isMobileView()) {
-                map.closePopup();
-                var ae = document.activeElement;
-                if (ae && ae.id === 'search-input') ae.blur();
-                openSheet(item);
-            } else {
-                closeSheet();
-                // 독립 팝업을 직접 열어서, 핀 자체의 팝업(열기/닫기 토글)과 겹치지 않게 합니다.
-                if (!item.popup) item.popup = L.popup({ maxWidth: 300, offset: [0, -34] }).setContent(buildPopup(item.loc, false));
-                item.popup.setLatLng([item.lat, item.lng]);
-                map.openPopup(item.popup);
-            }
+            map.closePopup();
+            var ae = document.activeElement;
+            if (ae && ae.id === 'search-input') ae.blur();
+            openSheet(item);
         }
 
         document.getElementById('sheet-close').addEventListener('click', closeSheet);
         map.on('click', closeSheet);
+        document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeSheet(); });
 
         // 손잡이를 아래로 끌어 내리면 닫기
         (function() {
@@ -493,7 +543,7 @@
         if (window.visualViewport) {
             var fitSheet = function() {
                 var vv = window.visualViewport;
-                if (!sheetEl.classList.contains('open') || !sheetEl.contains(document.activeElement)) { sheetEl.style.bottom = ''; sheetEl.style.maxHeight = ''; return; }
+                if (!isMobileView() || !sheetEl.classList.contains('open') || !sheetEl.contains(document.activeElement)) { sheetEl.style.bottom = ''; sheetEl.style.maxHeight = ''; return; }
                 var kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
                 sheetEl.style.bottom = kb + 'px';
                 sheetEl.style.maxHeight = kb > 0 ? Math.max(200, vv.height - 16) + 'px' : '';
@@ -620,6 +670,7 @@
                             name: (user + ' ' + dept).toLowerCase(),
                             displayName: user + (dept ? ' (' + dept + ')' : ''),
                             loc: loc,
+                            baseZ: isJeol ? 1000 : 0,
                             marker: marker,
                             lat: lat,
                             lng: lng
