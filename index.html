@@ -459,8 +459,10 @@
                 openSheet(item);
             } else {
                 closeSheet();
-                if (!item.marker.getPopup()) item.marker.bindPopup(buildPopup(item.loc, false), { maxWidth: 300 });
-                item.marker.openPopup();
+                // 독립 팝업을 직접 열어서, 핀 자체의 팝업(열기/닫기 토글)과 겹치지 않게 합니다.
+                if (!item.popup) item.popup = L.popup({ maxWidth: 300, offset: [0, -34] }).setContent(buildPopup(item.loc, false));
+                item.popup.setLatLng([item.lat, item.lng]);
+                map.openPopup(item.popup);
             }
         }
 
