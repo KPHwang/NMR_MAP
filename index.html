@@ -99,6 +99,7 @@
         /* 핀 */
         .pin { background: transparent; border: 0; }
         .pin span { display: block; width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--btn); border: 3px solid #fff; box-shadow: 0 4px 10px rgba(15,26,31,.4); position: relative; }
+        .pin.jeol span { background: #1d44a0; }
         .pin span::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: #fff; }
 
         /* 모바일 바텀 시트 */
@@ -286,6 +287,7 @@
 
         var markers = [];
         var pinIcon = L.divIcon({ className: 'pin', html: '<span></span>', iconSize: [28, 28], iconAnchor: [14, 34], popupAnchor: [0, -34] });
+        var jeolIcon = L.divIcon({ className: 'pin jeol', html: '<span></span>', iconSize: [28, 28], iconAnchor: [14, 34], popupAnchor: [0, -34] });
         var myLocationMarker = null;
 
         function clearMarkers() {
@@ -611,7 +613,8 @@
                         var user = clean(loc.사용자);
                         var dept = clean(loc.부서);
 
-                        var marker = L.marker([lat, lng], { icon: pinIcon }).addTo(map);
+                        var isJeol = user.replace(/\s+/g, '').indexOf('지올코리아') !== -1;
+                        var marker = L.marker([lat, lng], { icon: isJeol ? jeolIcon : pinIcon, zIndexOffset: isJeol ? 1000 : 0 }).addTo(map);
                         marker.on('click', function() { openLoc(markers.find(function(m) { return m.marker === marker; })); });
                         markers.push({
                             name: (user + ' ' + dept).toLowerCase(),
